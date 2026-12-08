@@ -190,5 +190,7 @@ $RECYCLE.BIN/
 .prettier*
 1차프로젝트_1조/
 package-lock.json
+# seed:dummy 가 장소 사진을 복사해 만드는 모임·제보 이미지
+public/images/upload/seed_*
 
 # End of https://www.toptal.com/developers/gitignore/api/node,windows,visualstudiocode
