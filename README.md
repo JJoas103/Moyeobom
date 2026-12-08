@@ -22,32 +22,93 @@
 
 ## 🚀 실행 방법
 
-1. **패키지 설치**
-   ```bash
-   npm install
-   ```
+백엔드(루트)와 프론트엔드(`frontend/`)는 서로 다른 서버라 **둘 다 띄워야 합니다.**
 
-2. **환경 변수 설정**
-   `.env_sample`을 참고하여 `.env` 파일 생성
-   - `MONGODB_URI`, `SESSION_SECRET`
-   - 카카오 REST API 키, 서울시 공공데이터 API 키
-   - Google / Naver 소셜 로그인 Client ID & Secret
+| 서버 | 위치 | 포트 | 역할 |
+|------|------|------|------|
+| 백엔드 | 루트 | `3000` | Express JSON API (`/api/*`), Socket.IO, 업로드 이미지 |
+| 프론트엔드 | `frontend/` | `5173` | React (Vite) 화면 |
 
-3. **시드 데이터 주입** (최초 실행 시)
-   - `npm run seed:places`는 서울시 공공데이터 기반 121개 장소 목록 엑셀 파일이 필요합니다. 라이선스 조건상 파일 자체는 레포에 포함하지 않았으니, `.env`의 `EXCEL_PATH`에 직접 준비한 엑셀 파일의 경로를 지정해주세요.
-   ```bash
-   npm run seed:places
-   npm run seed:parking
-   ```
+브라우저로는 **http://localhost:5173** 에 접속합니다.
+`localhost:3000`에도 화면이 뜨지만, React 마이그레이션 이전의 EJS 화면입니다.
 
-4. **서버 실행**
-   ```bash
-   npm run start   # node app.js
-   npm run dev     # nodemon / localhost:3000
-   ```
-   ++react 마이그레이션 이후 react 서버도 별도로 구동 필요
-   cd frontend
-   npm run dev     # localhost:5173
+### 1. 패키지 설치
+
+```bash
+npm install
+cd frontend && npm install
+```
+
+### 2. 환경 변수
+
+**루트 `.env`** — `.env_sample`을 복사해 값을 채웁니다.
+
+| 키 | 설명 |
+|----|------|
+| `MONGODB_URI` | MongoDB 연결 문자열. 경로에 **DB 이름**을 꼭 넣습니다 (예: `...mongodb.net/soldesk_moyeobom?...`). 빠지면 `test` DB에 붙습니다 |
+| `SESSION_SECRET` | 세션 암호화 키 (아무 문자열) |
+| `KAKAO_MAP_API`, `KAKAO_REST_API` | 카카오 JavaScript 키 / REST API 키 |
+| `SEOUL_RTD_API` | 서울 열린데이터광장 실시간 도시데이터 인증키 (혼잡도 · 시드) |
+| `GOOGLE_*`, `NAVER_*` | 소셜 로그인 Client ID / Secret |
+| `EXCEL_PATH` | 장소 목록 엑셀 파일 경로 (`seed:places` 전용, 아래 참고) |
+| `FRONTEND_URL` | `http://localhost:5173` — CORS, 소켓, 소셜 로그인 후 이동 주소 |
+
+**`frontend/.env`** — `frontend/.env_example`을 복사합니다.
+
+| 키 | 설명 |
+|----|------|
+| `VITE_API_BASE_URL` | 백엔드 주소. 기본 `http://localhost:3000` |
+| `VITE_KAKAO_MAP_API` | 카카오 지도 JavaScript 키 |
+
+> 하나의 Atlas 클러스터를 다른 프로젝트와 같이 쓴다면 **DB 이름만 다르게** 주면 됩니다.
+> 대소문자만 다른 이름(`moyeobom` / `MoyeoBom`)은 Atlas가 허용하지 않으니 아예 다른 이름을 쓰세요.
+
+### 3. 시드 데이터 (처음 한 번)
+
+DB가 비어 있으면 메인 지도 · 장소 목록 · 혼잡도가 비어 나옵니다. **이 순서대로** 실행합니다.
+
+```bash
+npm run seed:parking   # 1) 주차장 현황 — 서울 API
+npm run seed:places    # 2) 장소 121곳 + 좌표 — 엑셀 + 서울 API (주차장이 먼저 있어야 연결됨)
+npm run seed:dummy     # 3) 개발용 더미 데이터 (선택)
+```
+
+- **`seed:places`** 는 서울시 주요 121장소 목록 엑셀 파일이 필요합니다. 라이선스 조건상 레포에 포함하지 않았으니
+  직접 받아 `.env`의 `EXCEL_PATH`에 경로를 적어주세요 (예: `EXCEL_PATH=C:/Users/me/Downloads/서울시 주요 121장소 목록.xlsx`).
+  서울 API가 좌표를 주지 않는 일부 장소(서울대공원, 홍제폭포)는 실패로 건너뜁니다.
+- **`seed:dummy`** 는 회원 12명 · 모임 21개 · 실시간 제보 26개와 댓글 · 찜 · 방문 인증 · 활동 · 알림을 채웁니다.
+  - 로그인: `user01@moyeobom.test` ~ `user12@moyeobom.test` / 비밀번호 `test1234`
+  - 모임 날짜는 **실행한 날 기준**(지난 3주 ~ 앞으로 2주)이라, 시간이 지나 예정 모임이 줄면 다시 돌리면 됩니다.
+  - 다시 돌리면 `@moyeobom.test` 회원과 그들이 만든 데이터만 지우고 새로 넣습니다. 직접 가입한 회원은 그대로 남습니다.
+  - 모임 · 제보 사진은 `public/images/places`의 장소 사진을 `public/images/upload/seed_*.jpg`로 복사해 씁니다 (git 제외).
+- 혼잡도(`Congestion`)는 시드가 아니라 백엔드가 켜져 있는 동안 스케줄러가 10분마다 채웁니다.
+
+### 4. 서버 실행
+
+터미널 두 개를 씁니다.
+
+```bash
+# 터미널 1 — 루트
+npm run dev        # nodemon → http://localhost:3000
+
+# 터미널 2
+cd frontend
+npm run dev        # Vite → http://localhost:5173
+```
+
+백엔드 터미널에 `MongoDB 연결 성공`이 찍히면 준비 완료입니다.
+
+### 자주 막히는 지점
+
+| 증상 | 확인할 것 |
+|------|-----------|
+| 화면은 뜨는데 "서버에 연결할 수 없습니다" | 백엔드(3000)가 꺼져 있거나 DB 연결 실패로 종료됨. 백엔드 터미널 확인 |
+| `buffering timed out after 10000ms` | MongoDB 연결 안 됨. `MONGODB_URI` 주소가 맞는지, Atlas **Network Access**에 내 IP가 있는지 확인 |
+| `querySrv ECONNREFUSED` | 네트워크가 SRV 조회를 막음. Atlas Connect → Drivers에서 `mongodb://` 로 시작하는 긴 형식 주소를 받아 사용 |
+| Vite가 5174 등 다른 포트로 뜸 | 5173을 다른 프로세스가 쓰는 중. 그대로 쓰면 CORS·로그인이 막히니 기존 프로세스를 끄고 다시 실행 |
+| 다른 프로젝트 화면이 보임 | 5173을 다른 프로젝트의 Vite가 잡고 있거나, 다른 브랜치가 체크아웃되어 있음 (`git branch`로 확인) |
+| `.env` 수정이 반영 안 됨 | nodemon은 `.env` 변경을 감지하지 않음 → 터미널에 `rs` 입력. 프론트 `.env`는 Vite 재시작 필요 |
+| `seed:places`에서 `"path" argument ... Received undefined` | 루트 `.env`에 `EXCEL_PATH`가 없음 |
 
 ---
 
@@ -62,7 +123,7 @@
 ├── models/              # Mongoose 스키마 (12개)
 ├── routes/              # 라우터 정의
 ├── schedulers/          # 혼잡도 자동 갱신 (node-cron)
-├── scripts/             # 초기 시딩용 수동 실행 스크립트 (장소, 주차장)
+├── scripts/             # 초기 시딩용 수동 실행 스크립트 (장소, 주차장, 더미 데이터)
 ├── services/            # 외부 API 통신 및 DB 쿼리 로직
 └── views/
     ├── error/           # 400, 404, 500
